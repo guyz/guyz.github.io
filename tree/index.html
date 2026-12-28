@@ -338,6 +338,19 @@ button{cursor:pointer;border:0;background:none;min-height:44px}
  @media(orientation:landscape) and (max-height:540px){body header{padding-block:3px}body header h1{font-size:19px}body header #stat{display:inline;font-size:14px;margin-inline-start:12px}body nav a{min-height:44px}#walk>div{max-width:680px}#walk .parents{flex-direction:row}#walk .focus .art{display:none}#walk .focus h2{font-size:24px}#v-tree #treeTools:not(.focused){display:none}#v-tree #root{position:absolute;inset-inline-start:0;bottom:0}#phoneTabs{max-width:550px;margin:auto}}
 }
 
+
+#zoom .scanTools{position:sticky;top:0;left:0;right:0;z-index:1;display:flex;gap:10px;width:min(530px,88vw);max-width:100%;align-items:center;justify-content:space-between;direction:ltr;margin:0 auto 6px;background:var(--bg);font-size:16px}
+#zoom .scanTools button{height:48px;width:48px;flex:none}
+#zoom img{margin:auto}#zoom:has(.full){width:98vw;height:96dvh}
+#zoom img.full{max-width:none;min-width:1100px}
+#zoom{overscroll-behavior:contain}
+#zoom .scanTools #scanStatus{font-size:15px;line-height:1.2;text-align:center}
+#branchPhone{display:none}
+@media (max-width:760px), (pointer:coarse) and (max-height:540px) {
+ #branchPhone{display:block;background:var(--card);color:var(--ink);font-size:17px;border:1px solid var(--line);padding:9px 13px;border-radius:16px;font-weight:600;min-height:48px}
+ #sheet .act{display:flex;flex-wrap:wrap;gap:8px}
+ #sheet .act button{white-space:normal;line-height:1.18}
+}
 </style></head><body class="locked">
 <style>
 body.locked>:not(#lock):not(script):not(style){visibility:hidden}
@@ -684,6 +697,19 @@ function mountPhone(){
   if(segment&&P[segment.dataset.p]&&segment.dataset.p.startsWith(first))current=segment.dataset.p;
   if(e.target.closest('#root [data-r]')){current=e.target.closest('[data-r]').dataset.r;requestAnimationFrame(()=>render(true))}
  },true);
+ function addBranchAction(){
+  const sheet=$('sheet'),show=sheet.querySelector('.act button[data-show]');
+  if(!show||sheet.querySelector('#branchPhone')||!show.dataset.show.startsWith(first)||!P[show.dataset.show])return;
+  const b=document.createElement('button');
+  b.id='branchPhone';b.type='button';b.textContent=l('פתיחת הענף','Explore branch');
+  b.onclick=()=>{
+   const next=show.dataset.show;
+   homeView();current=next;render(true);
+   walk.querySelector('h2')?.focus({preventScroll:true});
+  };
+  show.before(b);
+ }
+ new MutationObserver(addBranchAction).observe($('sheet'),{childList:true});
  new MutationObserver(()=>render()).observe(chart,{attributes:true,attributeFilter:['hidden']});
  new MutationObserver(()=>render()).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
  compact.addEventListener('change',()=>{render(true);tree(1)});

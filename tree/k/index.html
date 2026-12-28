@@ -37,7 +37,7 @@ addEventListener('pagehide',e=>{if(e.persisted)document.querySelector('iframe')?
 addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 async function unlock(){
  show('Opening…','Decrypting in this browser.','העץ נפתח בדפדפן שלך.');
- let done=false;
+
  try{
   if (!crypto.subtle || typeof DecompressionStream!=='function') throw Error('browser');
   const bin=atob(token[1].replaceAll('-','+').replaceAll('_','/')+'=');
@@ -54,7 +54,26 @@ async function unlock(){
   view.setAttribute('sandbox','allow-scripts allow-popups allow-popups-to-escape-sandbox');
   view.referrerPolicy='no-referrer'; view.title='Family tree';
   view.src=url+'#'+(token[2]||'tree');
-  view.onload=()=>{done=true;gate.hidden=true};
+  view.onload=()=>{gate.hidden=true};
+  // Only the unlocked viewer can ask for a page. The URL contains no names or key.
+  window.addEventListener('message',async event=>{
+   const m=event.data;
+   if(!view.isConnected||event.source!==view.contentWindow||!m||m.type!=='readScan'||!Array.isArray(m.piece))return;
+   const [start,length,id,mime]=m.piece;
+   if(!Number.isSafeInteger(start)||start<0||!Number.isSafeInteger(length)||length<29||length>12000000||
+    !/^[a-f0-9]{64}$/.test(id)||!/^image\/(webp|jpeg|png)$/.test(mime)||!/^[a-f0-9]{16}$/.test(m.version))return;
+   const params={type:'scanReady',request:m.request};
+   try{
+    const reply=await fetch('scans.bin?v='+m.version,{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store',headers:{Range:'bytes='+start+'-'+(start+length-1)}});
+    if(![200,206].includes(reply.status))throw Error();
+    const buf=new Uint8Array(await reply.arrayBuffer());
+    const chunk=reply.status===206?buf:buf.subarray(start,start+length);
+    if(chunk.length!==length)throw Error();
+    const data=await crypto.subtle.decrypt({name:'AES-GCM',iv:chunk.subarray(0,12),additionalData:new TextEncoder().encode(path+'scan/'+id)},key,chunk.subarray(12));
+    params.image=new Blob([data],{type:mime});
+   }catch{}
+   if(view.isConnected)view.contentWindow.postMessage(params,'*');
+  });
   document.body.append(view);
  }catch(e){
   if(e.message==='browser')show('Update your browser','Open this link in a recent browser.','יש לפתוח את הקישור בדפדפן עדכני.');
